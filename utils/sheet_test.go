@@ -2,7 +2,10 @@ package utils
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
+
+	"github.com/xuri/excelize/v2"
 )
 
 // createTestExcelFile 创建测试用的Excel文件
@@ -72,6 +75,30 @@ func TestGetSheetSubTables(t *testing.T) {
 	}
 
 	// 验证
+}
+
+// 识别内容区域
+func TestDetectSubTables(t *testing.T) {
+	// 创建测试文件
+	filePath := createTestExcelFile(t)
+	f, err := excelize.OpenFile(filePath)
+	if err != nil {
+		t.Fatalf("打开文件失败: %v", err)
+	}
+	defer f.Close()
+
+	// 测试第一个工作表
+	rects, err := DetectSubTables(f, "全市和分区")
+	if err != nil {
+		t.Fatalf("DetectSubTables失败: %v", err)
+	}
+
+	// 打印调试信息
+	t.Logf("识别出 %d 个子表区域", len(rects))
+	for i, rect := range rects {
+		PrintAsJSON(t, fmt.Sprintf("%d >>> rect JSON:", i), rect)
+	}
+
 }
 
 func PrintAsJSON(t *testing.T, prefix string, v any) {

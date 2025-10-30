@@ -11,8 +11,8 @@ import (
 func main() {
 	// 示例：使用Excel文件处理功能
 	
-	// 注意：这里使用一个示例文件路径，实际使用时请替换为真实的Excel文件路径
-	filePath := "example.xlsx"
+	// 使用真实的Excel文件路径
+	filePath := "data/3466-split-sub.xlsx"
 	
 	fmt.Println("=== Excel文件信息获取示例 ===")
 	
