@@ -3,6 +3,7 @@ package utils
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"github.com/xuri/excelize/v2"
 )
@@ -25,11 +26,12 @@ type SheetInfo struct {
 
 // SubTable 表示一个子表的信息
 type SubTable struct {
-	Title         string     `json:"title"`         // 子表标题（来自合并单元格）
+	Title         string     `json:"title"`         // 子表标题（首行存在合并单元格情况，视为title）
 	DataRange     string     `json:"dataRange"`     // 数据区域范围，如"A1:C10"
-	ColumnHeaders []string   `json:"columnHeaders"` // 列头
+	ColHeaders    []string   `json:"columnHeaders"` // 列头
+	SubColHeaders []string   `json:"subHeaders"`    // 子列头（如果存在）
 	RowHeaders    []string   `json:"rowHeaders"`    // 行头
-	Data          [][]string `json:"data"`          // 实际数据
+	PreviewData   [][]string `json:"previewData"`   // 预览前5行数据
 	StartRowIdx   int        `json:"startRowIdx"`
 	EndRowIdx     int        `json:"endRowIdx"`
 	StartColIdx   int        `json:"startColIdx"`
@@ -104,41 +106,70 @@ func GetFileInfo(filePath string) (*FileInfo, error) {
 	}, nil
 }
 
-// GetSheetSubTables 根据传入的文件路径，以及sheet下标，获取其中每个子表的数据区域
 func GetSheetSubTables(filePath string, sheetIndex int) ([]SubTable, error) {
-	// 打开Excel文件
 	f, err := excelize.OpenFile(filePath)
 	if err != nil {
 		return nil, fmt.Errorf("打开文件失败: %v", err)
 	}
 	defer f.Close()
 
-	// 工作表名称
 	sheetNames := f.GetSheetList()
 	if sheetIndex < 0 || sheetIndex >= len(sheetNames) {
 		return nil, fmt.Errorf("sheet索引超出范围: %d", sheetIndex)
 	}
 	sheetName := sheetNames[sheetIndex]
 
-	// 获取合并单元格信息
-	// mergedCells, err := f.GetMergeCells(sheetName)
-	// if err != nil {
-	// 	mergedCells = []excelize.MergeCell{} // 如果获取失败，使用空切片
-	// }
-
+	// 检测子表区域（可换成 FloodFill 或 RectScan）
 	sheetRects, err := DetectSubTables(f, sheetName)
 	if err != nil {
 		return nil, err
 	}
 
+	// 获取合并单元格信息
+	mergedCells, err := f.GetMergeCells(sheetName)
+	if err != nil {
+		mergedCells = []excelize.MergeCell{}
+	}
+
 	subTables := make([]SubTable, 0, len(sheetRects))
+
 	for _, rect := range sheetRects {
+		startRowIdx, endRowIdx := rect.RowStartIdx, rect.RowEndIdx
+		startColIdx, endColIdx := rect.ColStartIdx, rect.ColEndIdx
+
+		firstNonMergedRowIdx := FindFirstNonMergedRow(mergedCells, startRowIdx, endRowIdx, startColIdx, endColIdx)
+
+		title, colHeaders, subColHeaders := ParseHeaderLayers(f, sheetName, startRowIdx, firstNonMergedRowIdx, startColIdx, endColIdx)
+
+		rowHeaders := make([]string, 0, endRowIdx-firstNonMergedRowIdx+1)
+		for r := firstNonMergedRowIdx; r <= endRowIdx; r++ {
+			cellName, _ := excelize.CoordinatesToCellName(startColIdx+1, r+1)
+			val, _ := f.GetCellValue(sheetName, cellName)
+			rowHeaders = append(rowHeaders, val)
+		}
+
+		// 数据预览（前5行）
+		previewStart := firstNonMergedRowIdx + 1
+		previewEnd := min(previewStart+5, endRowIdx)
+		previewData := [][]string{}
+		for r := previewStart; r <= previewEnd; r++ {
+			rowData := GetRowValues(f, sheetName, r, startColIdx, endColIdx)
+			if len(rowData) > 0 {
+				previewData = append(previewData, rowData)
+			}
+		}
+
 		subTables = append(subTables, SubTable{
-			DataRange:   rect.DataRange,
-			StartRowIdx: rect.RowStartIdx,
-			EndRowIdx:   rect.RowEndIdx,
-			StartColIdx: rect.ColStartIdx,
-			EndColIdx:   rect.ColEndIdx,
+			Title:         title,
+			ColHeaders:    colHeaders,
+			SubColHeaders: subColHeaders,
+			RowHeaders:    rowHeaders,
+			PreviewData:   previewData,
+			DataRange:     rect.DataRange,
+			StartRowIdx:   startRowIdx,
+			EndRowIdx:     endRowIdx,
+			StartColIdx:   startColIdx,
+			EndColIdx:     endColIdx,
 		})
 	}
 
@@ -244,4 +275,117 @@ func DetectSubTables(f *excelize.File, sheet string) ([]Rect, error) {
 	}
 
 	return regions, nil
+}
+
+// FindFirstNonMergedRow 从 rowStart 开始逐行检测，返回第一个不包含合并单元格的行号。
+// 如果所有行都在合并区域中，则返回 rowEnd+1。
+func FindFirstNonMergedRow(merges []excelize.MergeCell, rowStartIdx, rowEndIdx, colStartIdx, colEndIdx int) int {
+
+	if len(merges) == 0 {
+		return rowStartIdx
+	}
+
+	type mergeArea struct {
+		rowStart, rowEnd int
+		colStart, colEnd int
+	}
+
+	areas := make([]mergeArea, 0, len(merges))
+	for _, m := range merges {
+		colS, rowS, _ := excelize.CellNameToCoordinates(m.GetStartAxis())
+		colE, rowE, _ := excelize.CellNameToCoordinates(m.GetEndAxis())
+		areas = append(areas, mergeArea{
+			rowStart: rowS - 1, rowEnd: rowE - 1,
+			colStart: colS - 1, colEnd: colE - 1,
+		})
+	}
+
+	for r := rowStartIdx; r <= rowEndIdx; r++ {
+		isMerged := false
+		for _, a := range areas {
+			if r >= a.rowStart && r <= a.rowEnd &&
+				a.colEnd >= colStartIdx && a.colStart <= colEndIdx {
+				isMerged = true
+				break
+			}
+		}
+		if !isMerged {
+			return r
+		}
+	}
+	return rowEndIdx + 1
+}
+
+func ParseHeaderLayers(f *excelize.File, sheet string, startRow, firstNonMergedRow, startCol, endCol int) (title string, colHeaders, subColHeaders []string) {
+	layerCount := max(0, firstNonMergedRow-startRow)
+
+	// 提前取出可能用到的几行
+	rows := [][]string{
+		GetRowValues(f, sheet, startRow, startCol, endCol),
+		GetRowValues(f, sheet, startRow+1, startCol, endCol),
+		GetRowValues(f, sheet, startRow+2, startCol, endCol),
+	}
+
+	// 一行都没取到，直接返回空
+	if len(rows[0]) == 0 {
+		return
+	}
+
+	// 用一个 map 定义层次逻辑，优雅又可扩展
+	switch {
+	case layerCount <= 0:
+		colHeaders = rows[0]
+	case layerCount == 1:
+		title = joinTitle(rows[0])
+		colHeaders = rows[1]
+	case layerCount >= 2:
+		title = joinTitle(rows[0])
+		colHeaders = rows[1]
+		subColHeaders = rows[2]
+	}
+
+	return
+}
+
+// 常用于合并单元格标题、表头拼接等。
+func joinTitle(cells []string) string {
+	if len(cells) == 0 {
+		return ""
+	}
+
+	parts := make([]string, 0, len(cells))
+	seen := make(map[string]struct{}, len(cells))
+
+	for _, raw := range cells {
+		if val := strings.TrimSpace(raw); val != "" {
+			if _, exists := seen[val]; !exists {
+				seen[val] = struct{}{}
+				parts = append(parts, val)
+			}
+		}
+	}
+
+	return strings.Join(parts, " ")
+}
+
+func GetRowValues(f *excelize.File, sheet string, rowIdx, startCol, endCol int) []string {
+	if f == nil || rowIdx < 0 || startCol > endCol {
+		return nil
+	}
+
+	rowVals := make([]string, 0, endCol-startCol+1)
+	for c := startCol; c <= endCol; c++ {
+		cellName, _ := excelize.CoordinatesToCellName(c+1, rowIdx+1)
+		val, _ := f.GetCellValue(sheet, cellName)
+		val = strings.TrimSpace(val)
+		rowVals = append(rowVals, val)
+	}
+	return rowVals
+}
+
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
 }

@@ -70,8 +70,7 @@ func TestGetSheetSubTables(t *testing.T) {
 	// 打印调试信息
 	t.Logf("识别出 %d 个子表", len(subTables))
 	for i, table := range subTables {
-		PrintAsJSON(t, ">>> subTable JSON:", table)
-		t.Logf("子表 %d: 标题='%s', 数据范围='%s', 列头=%v", i, table.Title, table.DataRange, table.ColumnHeaders)
+		PrintAsJSON(t, fmt.Sprintf("%d >>> subTable JSON:", i), table)
 	}
 
 	// 验证
