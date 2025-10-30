@@ -7,6 +7,7 @@ import (
 	"os"
 	"react-xlsx/internal/logs"
 	"react-xlsx/utils"
+	"strings"
 	"sync"
 	"time"
 
@@ -144,17 +145,39 @@ func runAgentStream(ctx context.Context, agent *react.Agent, userMessage string,
 		}
 	}()
 
+	// 主输出流
 	stream, err := agent.Stream(ctx, messages, option)
 	if err != nil {
 		return "", fmt.Errorf("生成失败: %v", err)
 	}
 
-	finalResponse, err := schema.ConcatMessageStream(stream)
-	if err != nil {
-		return "", fmt.Errorf("拼接消息流失败: %v", err)
+	// 持续读取主输出
+	var sb strings.Builder
+	for {
+		msg, err := stream.Recv()
+		if err != nil {
+			if err == io.EOF {
+				break
+			}
+			logs.Errorf("读取主输出流失败: %v", err)
+			break
+		}
+
+		if handler != nil {
+			handler(msg)
+		} else {
+			printMsg(msg)
+		}
+
+		sb.WriteString(msg.Content)
 	}
-	fmt.Println("\n最终输出:", finalResponse)
+	stream.Close()
+
+	// 等待中间流全部完成
 	wg.Wait()
+
+	finalOutput = sb.String()
+	fmt.Println("\n✅ 最终输出:", finalOutput)
 
 	return finalOutput, nil
 }
