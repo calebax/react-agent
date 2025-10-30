@@ -3,9 +3,12 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"react-xlsx/internal/logs"
 	"react-xlsx/utils"
+	"sync"
+	"time"
 
 	"github.com/cloudwego/eino/flow/agent/react"
 
@@ -27,6 +30,7 @@ func main() {
 
 	modelConfig := utils.DsDefaultConfig
 	modelConfig.APIKey = aiKey
+	modelConfig.Timeout = 300 * time.Second
 
 	chatModel, err := utils.NewOpenAiChatModel(ctx, modelConfig)
 	if err != nil {
@@ -40,15 +44,38 @@ func main() {
 		logs.Fatalf("创建Agent失败: %v", err)
 	}
 
-	option, messageFuture := react.WithMessageFuture()
-
 	xlsxFilePath := "/Users/caleb/Dev/projects/work/yygu/react-xlsx/data/3466-split-sub.xlsx"
-	_, err = agent.Generate(ctx, []*schema.Message{schema.UserMessage("详细分析xlsx文件信息。文件地址为：" + xlsxFilePath)}, option)
+	userMessage := "文件地址为：" + xlsxFilePath + "。需求：计算五大产业生态圈营业总收入"
+	// userMessage := "详细分析xlsx文件信息。文件地址为：" + xlsxFilePath
+
+	// ===== 普通生成模式 =====
+	// fmt.Println("\n=== 普通生成 ===")
+	// final1, err := runAgentGenerate(ctx, agent, userMessage, nil)
+	// if err != nil {
+	// 	logs.Fatalf("执行失败: %v", err)
+	// }
+	// fmt.Println("\n最终输出:", final1)
+
+	// ===== 流式模式 =====
+	fmt.Println("\n=== 流式输出 ===")
+	final2, err := runAgentStream(ctx, agent, userMessage, nil)
 	if err != nil {
-		logs.Fatalf("生成失败: %v", err)
+		logs.Fatalf("执行失败: %v", err)
+	}
+	fmt.Println("\n最终输出:", final2)
+}
+
+// runAgentGenerate 普通生成模式（非流式）
+func runAgentGenerate(ctx context.Context, agent *react.Agent, userMessage string, handler MessageHandler) (string, error) {
+	option, messageFuture := react.WithMessageFuture()
+	messages := []*schema.Message{schema.UserMessage(userMessage)}
+
+	_, err := agent.Generate(ctx, messages, option)
+	if err != nil {
+		return "", fmt.Errorf("生成失败: %v", err)
 	}
 
-	// 4. 异步获取中间消息
+	var finalOutput string
 	iter := messageFuture.GetMessages()
 	for {
 		msg, hasMore, err := iter.Next()
@@ -59,15 +86,92 @@ func main() {
 			break
 		}
 
-		// 处理每条消息
-		switch msg.Role {
-		case schema.Assistant:
-			if len(msg.ToolCalls) > 0 {
-				fmt.Println("模型调用工具:", msg.ToolCalls[0].Function.Name)
-			} else {
-				fmt.Println("模型回复:", msg.Content)
+		if handler != nil {
+			handler(msg)
+		} else {
+			printMsg(msg)
+		}
+
+		if msg.Role == schema.Assistant && msg.Content != "" {
+			finalOutput += msg.Content
+		}
+	}
+
+	return finalOutput, nil
+}
+
+// runAgentStream 流式模式（逐步输出 + 异步中间消息）
+func runAgentStream(ctx context.Context, agent *react.Agent, userMessage string, handler MessageHandler) (string, error) {
+	option, messageFuture := react.WithMessageFuture()
+	messages := []*schema.Message{schema.UserMessage(userMessage)}
+
+	var finalOutput string
+	var wg sync.WaitGroup
+
+	// 启动 goroutine 处理中间消息流
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+
+		iter := messageFuture.GetMessageStreams()
+		for {
+			msgStream, hasMore, err := iter.Next()
+			if err != nil {
+				logs.Errorf("获取中间消息失败: %v", err)
+				continue
 			}
-		case schema.Tool:
+			if !hasMore {
+				break
+			}
+
+			for {
+				msg, err := msgStream.Recv()
+				if err != nil {
+					if err == io.EOF {
+						break
+					}
+					logs.Errorf("读取消息流失败: %v", err)
+					break
+				}
+
+				if handler != nil {
+					handler(msg)
+				} else {
+					printMsg(msg)
+				}
+			}
+			msgStream.Close()
+		}
+	}()
+
+	stream, err := agent.Stream(ctx, messages, option)
+	if err != nil {
+		return "", fmt.Errorf("生成失败: %v", err)
+	}
+
+	finalResponse, err := schema.ConcatMessageStream(stream)
+	if err != nil {
+		return "", fmt.Errorf("拼接消息流失败: %v", err)
+	}
+	fmt.Println("\n最终输出:", finalResponse)
+	wg.Wait()
+
+	return finalOutput, nil
+}
+
+type MessageHandler func(msg *schema.Message)
+
+func printMsg(msg *schema.Message) {
+	switch msg.Role {
+	case schema.Assistant:
+		// fmt.Println("助手:", msg)
+		if len(msg.ToolCalls) > 0 {
+			fmt.Println("模型调用工具:", msg.ToolCalls[0].Function.Name)
+		} else if msg.Content != "" {
+			fmt.Print(msg.Content)
+		}
+	case schema.Tool:
+		if msg.Content != "" {
 			fmt.Println("工具返回:", msg.Content)
 		}
 	}
