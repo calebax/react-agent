@@ -46,7 +46,7 @@ func main() {
 	}
 
 	xlsxFilePath := "/Users/caleb/Dev/projects/work/yygu/react-xlsx/data/3466-split-sub.xlsx"
-	userMessage := "文件地址为：" + xlsxFilePath + "。需求：计算五大产业生态圈营业总收入"
+	userMessage := "文件地址为：" + xlsxFilePath + "。需求：业务同比增长0.3以上的都有哪些"
 	// userMessage := "详细分析xlsx文件信息。文件地址为：" + xlsxFilePath
 
 	// ===== 普通生成模式 =====
@@ -59,11 +59,11 @@ func main() {
 
 	// ===== 流式模式 =====
 	fmt.Println("\n=== 流式输出 ===")
-	final2, err := runAgentStream(ctx, agent, userMessage, nil)
+	_, err = runAgentStream(ctx, agent, userMessage, nil)
 	if err != nil {
 		logs.Fatalf("执行失败: %v", err)
 	}
-	fmt.Println("\n最终输出:", final2)
+	// fmt.Println("\n最终输出:", final2)
 }
 
 // runAgentGenerate 普通生成模式（非流式）
@@ -108,6 +108,10 @@ func runAgentStream(ctx context.Context, agent *react.Agent, userMessage string,
 
 	var finalOutput string
 	var wg sync.WaitGroup
+	// 用于协调“中间消息流”不要过早结束
+	doneMain := make(chan struct{})
+	// 收集不同来源的文本
+	var sbMain, sbInter, sbMsgs strings.Builder
 
 	// 启动 goroutine 处理中间消息流
 	wg.Add(1)
@@ -122,7 +126,9 @@ func runAgentStream(ctx context.Context, agent *react.Agent, userMessage string,
 				continue
 			}
 			if !hasMore {
-				break
+				// 流式迭代结束（不会再有新的子流）
+				fmt.Println("\n✅ 中间消息流已结束")
+				return
 			}
 
 			for {
@@ -140,8 +146,39 @@ func runAgentStream(ctx context.Context, agent *react.Agent, userMessage string,
 				} else {
 					printMsg(msg)
 				}
+
+				if msg.Role == schema.Assistant && msg.Content != "" {
+					sbInter.WriteString(msg.Content)
+				}
 			}
 			msgStream.Close()
+		}
+	}()
+
+	// 同时监听非流式的中间消息（例如工具的同步返回或模型的非流段）
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		iter := messageFuture.GetMessages()
+		for {
+			msg, hasMore, err := iter.Next()
+			if err != nil {
+				logs.Errorf("获取中间非流消息失败: %v", err)
+				continue
+			}
+			if !hasMore {
+				return
+			}
+
+			if handler != nil {
+				handler(msg)
+			} else {
+				printMsg(msg)
+			}
+
+			if msg.Role == schema.Assistant && msg.Content != "" {
+				sbMsgs.WriteString(msg.Content)
+			}
 		}
 	}()
 
@@ -152,11 +189,11 @@ func runAgentStream(ctx context.Context, agent *react.Agent, userMessage string,
 	}
 
 	// 持续读取主输出
-	var sb strings.Builder
 	for {
 		msg, err := stream.Recv()
 		if err != nil {
 			if err == io.EOF {
+				fmt.Println("\n✅ 主输出流已结束")
 				break
 			}
 			logs.Errorf("读取主输出流失败: %v", err)
@@ -169,14 +206,24 @@ func runAgentStream(ctx context.Context, agent *react.Agent, userMessage string,
 			printMsg(msg)
 		}
 
-		sb.WriteString(msg.Content)
+		sbMain.WriteString(msg.Content)
 	}
 	stream.Close()
+
+	// 标记主流结束，通知中间流协程做最终判断
+	close(doneMain)
 
 	// 等待中间流全部完成
 	wg.Wait()
 
-	finalOutput = sb.String()
+	// 统一汇总：优先采用非流消息（完整段落），其次中间流，最后主流首段
+	if sbMsgs.Len() > 0 {
+		finalOutput = sbMain.String() + sbMsgs.String()
+	} else if sbInter.Len() > 0 {
+		finalOutput = sbMain.String() + sbInter.String()
+	} else {
+		finalOutput = sbMain.String()
+	}
 	fmt.Println("\n✅ 最终输出:", finalOutput)
 
 	return finalOutput, nil
