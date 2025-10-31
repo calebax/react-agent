@@ -2,7 +2,8 @@ package main
 
 import (
 	"os"
-	"react-xlsx/internal/logs"
+
+	"react-xlsx/utils/logs"
 
 	"github.com/joho/godotenv"
 )

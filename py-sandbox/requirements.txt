@@ -6,6 +6,7 @@ openpyxl
 xlrd==1.2.0
 xlwt
 pyxlsb
+statsmodels
 
 # 可视化（可选）
 matplotlib
