@@ -1,0 +1,12 @@
+# Excel 数据分析依赖
+pandas
+numpy
+scipy
+openpyxl
+xlrd==1.2.0
+xlwt
+pyxlsb
+
+# 可视化（可选）
+matplotlib
+seaborn

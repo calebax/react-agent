@@ -1,0 +1,22 @@
+services:
+  py-sandbox:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: py-sandbox:latest 
+    container_name: py-sandbox
+    restart: always 
+    healthcheck:
+      test: ["CMD", "python", "-c", "print('ok')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    working_dir: /app
+    stdin_open: true
+    tty: true
+    network_mode: "none"
+    mem_limit: 512m
+    cpus: 1.0
+    volumes:
+      - ./data:/app/data  # 挂载文件目录
+    command: tail -f /dev/null
