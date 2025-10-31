@@ -21,6 +21,13 @@ import os, json
 files = os.listdir('.')
 print(json.dumps(files, ensure_ascii=False, indent=2))
 PYCODE
-
 ```
 
+## 校验
+
+```bash
+docker exec -i py-sandbox python check_syntax.py <<'PYCODE'
+for i in range(3):
+    print(i)
+PYCODE
+```
