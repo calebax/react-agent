@@ -62,14 +62,14 @@ func TestGetSheetSubTables(t *testing.T) {
 	filePath := createTestExcelFile(t)
 
 	// 测试第一个工作表
-	subTables, err := GetSheetSubTables(filePath, 0)
+	SheetDataPreview, err := GetSheetSubTables(filePath, 0)
 	if err != nil {
 		t.Fatalf("GetSheetSubTables失败: %v", err)
 	}
 
 	// 打印调试信息
-	t.Logf("识别出 %d 个子表", len(subTables))
-	for i, table := range subTables {
+	t.Logf("识别出 %d 个子表", len(SheetDataPreview.SubTables))
+	for i, table := range SheetDataPreview.SubTables {
 		PrintAsJSON(t, fmt.Sprintf("%d >>> subTable JSON:", i), table)
 	}
 

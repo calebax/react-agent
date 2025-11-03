@@ -38,6 +38,12 @@ type SubTable struct {
 	EndColIdx     int        `json:"endColIdx"`
 }
 
+type SheetDataPreview struct {
+	SheetIndex int        `json:"sheetIndex"`
+	SheetName  string     `json:"sheetName"`
+	SubTables  []SubTable `json:"subTables"`
+}
+
 // GetFileInfo 根据传递xlsx文件的路径，返回文件名，总sheet数，每个sheet的名称，总行数，总列数
 func GetFileInfo(filePath string) (*FileInfo, error) {
 	// 打开Excel文件
@@ -106,7 +112,7 @@ func GetFileInfo(filePath string) (*FileInfo, error) {
 	}, nil
 }
 
-func GetSheetSubTables(filePath string, sheetIndex int) ([]SubTable, error) {
+func GetSheetSubTables(filePath string, sheetIndex int) (*SheetDataPreview, error) {
 	f, err := excelize.OpenFile(filePath)
 	if err != nil {
 		return nil, fmt.Errorf("打开文件失败: %v", err)
@@ -173,7 +179,11 @@ func GetSheetSubTables(filePath string, sheetIndex int) ([]SubTable, error) {
 		})
 	}
 
-	return subTables, nil
+	return &SheetDataPreview{
+		SheetIndex: sheetIndex,
+		SheetName:  sheetName,
+		SubTables:  subTables,
+	}, nil
 }
 
 type Rect struct {

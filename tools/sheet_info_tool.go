@@ -24,7 +24,9 @@ type SheetSubTablesRequest struct {
 
 // SheetSubTablesResponse wraps the list of detected sub-tables.
 type SheetSubTablesResponse struct {
-	Tables []rxutils.SubTable `json:"tables"`
+	SheetIndex int                `json:"sheetIndex"`
+	SheetName  string             `json:"sheetName"`
+	SubTables  []rxutils.SubTable `json:"subTables"`
 }
 
 type sheetInfoTool struct {
@@ -62,5 +64,9 @@ func (t *sheetInfoTool) invoke(ctx context.Context, req *SheetSubTablesRequest) 
 	if err != nil {
 		return nil, err
 	}
-	return &SheetSubTablesResponse{Tables: tables}, nil
+	return &SheetSubTablesResponse{
+		SheetIndex: tables.SheetIndex,
+		SheetName:  tables.SheetName,
+		SubTables:  tables.SubTables,
+	}, nil
 }
