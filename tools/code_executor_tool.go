@@ -62,14 +62,11 @@ func (t *codeExecutorTool) invoke(ctx context.Context, req *CodeExecuteRequest) 
 
 	resp := &CodeExecuteResponse{}
 
-	execRes, err := rxutils.SandboxPythonExec(ctx, req.Code)
-	if err != nil {
-		resp.ExecStderr = err.Error()
-		resp.ExecExit = 1
-	} else {
-		resp.ExecStdout = execRes.Stdout
-		resp.ExecStderr = execRes.Stderr
-		resp.ExecExit = execRes.ExitCode
-	}
+	execRes, _ := rxutils.SandboxPythonExec(ctx, req.Code)
+
+	resp.ExecStdout = execRes.Stdout
+	resp.ExecStderr = execRes.Stderr
+	resp.ExecExit = execRes.ExitCode
+
 	return resp, nil
 }

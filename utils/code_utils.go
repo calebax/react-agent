@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"os/exec"
+	"react-xlsx/utils/logs"
 )
 
 // ExecResult 表示在容器中执行 Python 代码的结果
@@ -67,6 +68,7 @@ func SandboxPythonCheckSyntax(ctx context.Context, code string) (*SyntaxCheckRes
 	cmd.Stderr = &stderr
 
 	err := cmd.Run()
+	logs.Errorf("SandboxPythonCheckSyntax 执行失败: %v", err)
 	exit := exitCodeFromError(err)
 
 	res := &SyntaxCheckResult{

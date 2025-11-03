@@ -27,16 +27,16 @@ type SheetInfo struct {
 
 // SubTable 表示一个子表的信息
 type SubTable struct {
-	Title         string     `json:"title"`         // 子表标题（首行存在合并单元格情况，视为title）
-	DataRange     string     `json:"dataRange"`     // 数据区域范围，如"A1:C10"
-	ColHeaders    []string   `json:"columnHeaders"` // 列头
-	SubColHeaders []string   `json:"subHeaders"`    // 子列头（如果存在）
-	RowHeaders    []string   `json:"rowHeaders"`    // 行头
-	PreviewData   [][]string `json:"previewData"`   // 预览前5行数据
-	StartRowIdx   int        `json:"startRowIdx"`
-	EndRowIdx     int        `json:"endRowIdx"`
-	StartColIdx   int        `json:"startColIdx"`
-	EndColIdx     int        `json:"endColIdx"`
+	MergedCellTitle string     `json:"mergedCellTitle"` // 子表标题（首行存在合并单元格情况，视为title）
+	DataRange       string     `json:"dataRange"`       // 数据区域范围，如"A1:C10"
+	ColHeaders      []string   `json:"columnHeaders"`   // 列头
+	SubColHeaders   []string   `json:"subHeaders"`      // 子列头（如果存在）
+	RowHeaders      []string   `json:"rowHeaders"`      // 行头
+	PreviewData     [][]string `json:"previewData"`     // 预览前5行数据
+	StartRowIdx     int        `json:"startRowIdx"`
+	EndRowIdx       int        `json:"endRowIdx"`
+	StartColIdx     int        `json:"startColIdx"`
+	EndColIdx       int        `json:"endColIdx"`
 }
 
 type SheetDataPreview struct {
@@ -172,16 +172,16 @@ func GetSheetSubTables(filePath string, sheetIndex int) (*SheetDataPreview, erro
 		}
 
 		subTables = append(subTables, SubTable{
-			Title:         title,
-			ColHeaders:    colHeaders,
-			SubColHeaders: subColHeaders,
-			RowHeaders:    rowHeaders,
-			PreviewData:   previewData,
-			DataRange:     rect.DataRange,
-			StartRowIdx:   startRowIdx,
-			EndRowIdx:     endRowIdx,
-			StartColIdx:   startColIdx,
-			EndColIdx:     endColIdx,
+			MergedCellTitle: title,
+			ColHeaders:      colHeaders,
+			SubColHeaders:   subColHeaders,
+			RowHeaders:      rowHeaders,
+			PreviewData:     previewData,
+			DataRange:       rect.DataRange,
+			StartRowIdx:     startRowIdx,
+			EndRowIdx:       endRowIdx,
+			StartColIdx:     startColIdx,
+			EndColIdx:       endColIdx,
 		})
 	}
 
@@ -394,7 +394,8 @@ func getRowValues(f *excelize.File, sheet string, rowIdx, startCol, endCol int) 
 		cellName, _ := excelize.CoordinatesToCellName(c+1, rowIdx+1)
 		val, _ := f.GetCellValue(sheet, cellName)
 		val = strings.TrimSpace(val)
-		rowVals = append(rowVals, cellName+":"+val)
+		// rowVals = append(rowVals, cellName+":"+val)
+		rowVals = append(rowVals, val)
 	}
 	return rowVals
 }

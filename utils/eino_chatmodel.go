@@ -23,7 +23,7 @@ var OpenAiDefaultConfig = &Config{
 
 var QWenDefaultConfig = &Config{
 	APIKey:  "",
-	Model:   "qwen-flash",
+	Model:   "qwen3-max",
 	Timeout: 30 * time.Second,
 	BaseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1",
 }

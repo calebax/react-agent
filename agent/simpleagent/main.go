@@ -11,6 +11,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/cloudwego/eino/callbacks"
+	"github.com/cloudwego/eino/compose"
+	flowagent "github.com/cloudwego/eino/flow/agent"
 	"github.com/cloudwego/eino/flow/agent/react"
 
 	"github.com/cloudwego/eino/schema"
@@ -24,12 +27,12 @@ func main() {
 		logs.Fatalf("未找到.env文件,将使用环境变量")
 	}
 
-	aiKey := os.Getenv("DS_KEY")
+	aiKey := os.Getenv("QW_KEY")
 
 	logs.Infof("start status: %s", "ok")
 	logs.Tokenf("ai key: %s", aiKey)
 
-	modelConfig := utils.DsDefaultConfig
+	modelConfig := utils.QWenDefaultConfig
 	modelConfig.APIKey = aiKey
 	modelConfig.Timeout = 300 * time.Second
 
@@ -57,55 +60,56 @@ func main() {
 	userMessage := "五大产业生态圈营业总收入是多少"
 
 	// ===== 普通生成模式 =====
-	// fmt.Println("\n=== 普通生成 ===")
-	// final1, err := runAgentGenerate(ctx, agent, userMessage, nil)
-	// if err != nil {
-	// 	logs.Fatalf("执行失败: %v", err)
-	// }
-	// fmt.Println("\n最终输出:", final1)
-
-	// ===== 流式模式 =====
-	fmt.Println("\n=== 流式输出 ===")
-	_, err = runAgentStream(ctx, agent, userMessage, nil)
+	fmt.Println("\n=== 普通生成 ===")
+	final1, err := runAgentGenerate(ctx, agent, userMessage, nil)
 	if err != nil {
 		logs.Fatalf("执行失败: %v", err)
 	}
+	fmt.Println("\n最终输出:", final1)
+
+	// ===== 流式模式 =====
+	// fmt.Println("\n=== 流式输出 ===")
+	// _, err = runAgentStream(ctx, agent, userMessage, nil)
+	// if err != nil {
+	// 	logs.Fatalf("执行失败: %v", err)
+	// }
 	// fmt.Println("\n最终输出:", final2)
 }
 
 // runAgentGenerate 普通生成模式（非流式）
 func runAgentGenerate(ctx context.Context, agent *react.Agent, userMessage string, handler MessageHandler) (string, error) {
-	option, messageFuture := react.WithMessageFuture()
 	messages := []*schema.Message{schema.UserMessage(userMessage)}
+	// 使用回调记录每个节点的开始/结束以及输入/输出，避免使用 MessageFuture
+	cb := callbacks.NewHandlerBuilder().
+		OnStartFn(func(ctx context.Context, info *callbacks.RunInfo, input callbacks.CallbackInput) context.Context {
+			fmt.Printf("=== 节点开始: %s ===\n", info.Name)
+			fmt.Printf("输入: %+v\n", input)
+			return ctx
+		}).
+		OnEndFn(func(ctx context.Context, info *callbacks.RunInfo, output callbacks.CallbackOutput) context.Context {
+			fmt.Printf("=== 节点结束: %s ===\n", info.Name)
+			fmt.Printf("输出: %+v\n", output)
+			return ctx
+		}).
+		Build()
 
-	_, err := agent.Generate(ctx, messages, option)
+	// 非流式模式不使用 MessageFuture，直接获取最终消息，避免嵌套 Graph 关闭通道的冲突
+	resultMsg, err := agent.Generate(ctx, messages, flowagent.WithComposeOptions(compose.WithCallbacks(cb)))
 	if err != nil {
 		return "", fmt.Errorf("生成失败: %v", err)
 	}
 
-	var finalOutput string
-	iter := messageFuture.GetMessages()
-	for {
-		msg, hasMore, err := iter.Next()
-		if err != nil {
-			logs.Errorf("获取中间消息失败: %v", err)
-		}
-		if !hasMore {
-			break
-		}
-
-		if handler != nil {
-			handler(msg)
-		} else {
-			printMsg(msg)
-		}
-
-		if msg.Role == schema.Assistant && msg.Content != "" {
-			finalOutput += msg.Content
-		}
+	// 打印最终消息（如果需要中间过程，请使用流式模式）
+	if handler != nil && resultMsg != nil {
+		handler(resultMsg)
+	} else if resultMsg != nil {
+		printMsg(resultMsg)
 	}
 
-	return finalOutput, nil
+	if resultMsg == nil {
+		return "", nil
+	}
+	return resultMsg.Content, nil
 }
 
 // runAgentStream 流式模式（逐步输出 + 异步中间消息）

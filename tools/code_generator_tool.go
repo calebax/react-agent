@@ -24,7 +24,7 @@ type CodeGeneratorConfig struct {
 
 // CodeGenerateRequest is the input to generate code.
 type CodeGenerateRequest struct {
-	Task string `json:"task" jsonschema:"required,description=The task description should not only include the task objectives and relevant requirements but also provide detailed information necessary to complete the task. 'Detailed' means it must contain all relevant content mentioned in the context, including user-provided business terms, background information, data, and other related details. The goal is to ensure the description is clear, well-structured, and sufficient to guide the completion of the task. A complete task is defined as one in which all dependencies are explicitly stated, with no ambiguity and no missing information - the details provided should be fully sufficient to accomplish the task. Do not fabricate any data - all generated programs must be based solely on the information already available in the context."`
+	Task string `json:"task" jsonschema:"required,description=任务描述必须高度清晰、完整且详细，不仅包含任务目标和基本要求，还需包含完成任务所需的全部上下文信息，包括用户提供的业务名词、背景信息、相关数据及依赖条件。描述应结构化、明确、可操作，保证接收者或系统可以基于这些信息完整执行任务。禁止遗漏任何必要信息或编造数据，所有生成的程序必须仅基于已有上下文。"`
 }
 
 type codeGeneratorTool struct {
