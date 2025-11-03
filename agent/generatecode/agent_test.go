@@ -60,6 +60,21 @@ func TestGenCode(t *testing.T) {
 		runCodeGenTest(t, ctx, codeAgent, requirement)
 	})
 
+	t.Run("TestGenerateCode_Test01", func(t *testing.T) {
+		requirement := `读取Excel文件 data/3466-split-sub.xlsx 中的第一个工作表"全市和分区"，找出所有包含同比增长数据的列，筛选出同比增长大于0.3（即30%）的记录，并返回这些记录的具体信息。需要处理的数据包括：
+1. 重点产业表格（G1:J20）中的同比增长数据
+2. "6+2"主要指标表格（B12:D20）中的同比增长数据  
+3. 地区生产总值表格（D23:G39）中的同比增长数据
+4. 其他可能包含同比增长数据的表格
+
+要求：
+- 仔细检查所有包含"同比±%"或类似同比增长标识的列
+- 将同比增长值转换为数值类型进行比较
+- 筛选出同比增长大于0.3（即30%）的所有记录
+- 返回这些记录的指标名称和对应的同比增长值`
+		runCodeGenTest(t, ctx, codeAgent, requirement)
+	})
+
 	t.Run("TestGenerateCode_Count", func(t *testing.T) {
 		requirement := `你需要编写一段 Python 代码，用于分析 Excel 文件中的产业数据，并计算“五大产业生态圈”的营业总收入。
 

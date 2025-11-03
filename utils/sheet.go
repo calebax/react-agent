@@ -2,6 +2,7 @@ package utils
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -46,8 +47,10 @@ type SheetDataPreview struct {
 
 // GetFileInfo 根据传递xlsx文件的路径，返回文件名，总sheet数，每个sheet的名称，总行数，总列数
 func GetFileInfo(filePath string) (*FileInfo, error) {
+	// 解析项目路径
+	fullPath := resolveProjectPath(filePath)
 	// 打开Excel文件
-	f, err := excelize.OpenFile(filePath)
+	f, err := excelize.OpenFile(fullPath)
 	if err != nil {
 		return nil, fmt.Errorf("打开文件失败: %v", err)
 	}
@@ -113,7 +116,10 @@ func GetFileInfo(filePath string) (*FileInfo, error) {
 }
 
 func GetSheetSubTables(filePath string, sheetIndex int) (*SheetDataPreview, error) {
-	f, err := excelize.OpenFile(filePath)
+	// 解析项目路径
+	fullPath := resolveProjectPath(filePath)
+	// 打开Excel文件
+	f, err := excelize.OpenFile(fullPath)
 	if err != nil {
 		return nil, fmt.Errorf("打开文件失败: %v", err)
 	}
@@ -159,7 +165,7 @@ func GetSheetSubTables(filePath string, sheetIndex int) (*SheetDataPreview, erro
 		previewEnd := min(previewStart+5, endRowIdx)
 		previewData := [][]string{}
 		for r := previewStart; r <= previewEnd; r++ {
-			rowData := GetRowValues(f, sheetName, r, startColIdx, endColIdx)
+			rowData := getRowValues(f, sheetName, r, startColIdx, endColIdx)
 			if len(rowData) > 0 {
 				previewData = append(previewData, rowData)
 			}
@@ -331,9 +337,9 @@ func ParseHeaderLayers(f *excelize.File, sheet string, startRow, firstNonMergedR
 
 	// 提前取出可能用到的几行
 	rows := [][]string{
-		GetRowValues(f, sheet, startRow, startCol, endCol),
-		GetRowValues(f, sheet, startRow+1, startCol, endCol),
-		GetRowValues(f, sheet, startRow+2, startCol, endCol),
+		getRowValues(f, sheet, startRow, startCol, endCol),
+		getRowValues(f, sheet, startRow+1, startCol, endCol),
+		getRowValues(f, sheet, startRow+2, startCol, endCol),
 	}
 
 	// 一行都没取到，直接返回空
@@ -378,7 +384,7 @@ func joinTitle(cells []string) string {
 	return strings.Join(parts, " ")
 }
 
-func GetRowValues(f *excelize.File, sheet string, rowIdx, startCol, endCol int) []string {
+func getRowValues(f *excelize.File, sheet string, rowIdx, startCol, endCol int) []string {
 	if f == nil || rowIdx < 0 || startCol > endCol {
 		return nil
 	}
@@ -388,7 +394,7 @@ func GetRowValues(f *excelize.File, sheet string, rowIdx, startCol, endCol int) 
 		cellName, _ := excelize.CoordinatesToCellName(c+1, rowIdx+1)
 		val, _ := f.GetCellValue(sheet, cellName)
 		val = strings.TrimSpace(val)
-		rowVals = append(rowVals, val)
+		rowVals = append(rowVals, cellName+":"+val)
 	}
 	return rowVals
 }
@@ -398,4 +404,14 @@ func min(a, b int) int {
 		return a
 	}
 	return b
+}
+
+func resolveProjectPath(relPath string) string {
+	wd, err := os.Getwd()
+	if err != nil {
+		return ""
+	}
+
+	fullPath := filepath.Join(wd, relPath)
+	return fullPath
 }

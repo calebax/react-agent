@@ -2,6 +2,10 @@ package tools
 
 import (
 	"context"
+	"os"
+	"react-xlsx/utils"
+	"react-xlsx/utils/logs"
+	"time"
 
 	tool "github.com/cloudwego/eino/components/tool"
 	"github.com/cloudwego/eino/schema"
@@ -20,6 +24,32 @@ func GetTools(ctx context.Context) (tools []tool.BaseTool, err error) {
 		return nil, err
 	}
 	tools = append(tools, sts)
+
+	aiKey := os.Getenv("DS_KEY")
+
+	modelConfig := utils.DsDefaultConfig
+	modelConfig.APIKey = aiKey
+	modelConfig.Timeout = 300 * time.Second
+
+	chatModel, err := utils.NewOpenAiChatModel(ctx, modelConfig)
+	if err != nil {
+		logs.Errorf("创建OpenAiChatModel失败: %v", err)
+	}
+	cgt, err := NewCodeGeneratorTool(ctx, &CodeGeneratorConfig{
+		Lang:      "python",
+		CodeModel: chatModel,
+	})
+	if err != nil {
+		return nil, err
+	}
+	tools = append(tools, cgt)
+
+	// Code executor tool (executes Python in py-sandbox)
+	cet, err := NewCodeExecutorTool(ctx, &CodeExecutorConfig{})
+	if err != nil {
+		return nil, err
+	}
+	tools = append(tools, cet)
 
 	return tools, nil
 }

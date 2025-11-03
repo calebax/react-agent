@@ -38,16 +38,23 @@ func main() {
 		logs.Errorf("创建OpenAiChatModel失败: %v", err)
 	}
 
+	Files := []*FileInfo{
+		{
+			Name: "3466-split-sub.xlsx",
+			Path: "data/3466-split-sub.xlsx",
+		},
+	}
+
 	agent, err := NewReactAgent(ctx, &Config{
 		ChatModel: chatModel,
+		Files:     Files,
 	})
 	if err != nil {
 		logs.Fatalf("创建Agent失败: %v", err)
 	}
 
-	xlsxFilePath := "/Users/caleb/Dev/projects/work/yygu/react-xlsx/data/3466-split-sub.xlsx"
-	userMessage := "文件地址为：" + xlsxFilePath + "。需求：业务同比增长0.3以上的都有哪些"
-	// userMessage := "详细分析xlsx文件信息。文件地址为：" + xlsxFilePath
+	// userMessage := "业务同比增长0.3以上的都有哪些"
+	userMessage := "五大产业生态圈营业总收入是多少"
 
 	// ===== 普通生成模式 =====
 	// fmt.Println("\n=== 普通生成 ===")
