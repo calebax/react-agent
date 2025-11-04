@@ -28,6 +28,13 @@ var QWenDefaultConfig = &Config{
 	BaseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1",
 }
 
+var KimiDefaultConfig = &Config{
+	APIKey:  "",
+	Model:   "kimi-k2-0905-preview",
+	Timeout: 30 * time.Second,
+	BaseURL: "https://api.moonshot.cn/v1",
+}
+
 var DsDefaultConfigByYYGU = &Config{
 	APIKey:  "yg-901b06507ac17e5a389ccbf7216d2ca2",
 	Model:   "deepseek-v3",

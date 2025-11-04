@@ -27,12 +27,14 @@ func main() {
 		logs.Fatalf("未找到.env文件,将使用环境变量")
 	}
 
-	aiKey := os.Getenv("QW_KEY")
+	// aiKey := os.Getenv("QW_KEY")
+	aiKey := os.Getenv("DS_KEY")
 
 	logs.Infof("start status: %s", "ok")
 	logs.Tokenf("ai key: %s", aiKey)
 
-	modelConfig := utils.QWenDefaultConfig
+	// modelConfig := utils.QWenDefaultConfig
+	modelConfig := utils.DsDefaultConfig
 	modelConfig.APIKey = aiKey
 	modelConfig.Timeout = 300 * time.Second
 
@@ -43,8 +45,8 @@ func main() {
 
 	Files := []*FileInfo{
 		{
-			Name: "3466-split-sub.xlsx",
-			Path: "data/3466-split-sub.xlsx",
+			Name: "3466-split-sub.csv",
+			Path: "data/3466-split-sub.csv",
 		},
 	}
 
@@ -58,6 +60,7 @@ func main() {
 
 	// userMessage := "业务同比增长0.3以上的都有哪些"
 	userMessage := "五大产业生态圈营业总收入是多少"
+	// userMessage := "整体分析这个表格数据"
 
 	// ===== 普通生成模式 =====
 	fmt.Println("\n=== 普通生成 ===")

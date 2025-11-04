@@ -13,17 +13,24 @@ import (
 
 func GetTools(ctx context.Context) (tools []tool.BaseTool, err error) {
 
-	fit, err := NewFileInfoTool(ctx, &FileInfoConfig{})
-	if err != nil {
-		return nil, err
-	}
-	tools = append(tools, fit)
+	// fit, err := NewFileInfoTool(ctx, &FileInfoConfig{})
+	// if err != nil {
+	// 	return nil, err
+	// }
+	// tools = append(tools, fit)
 
-	sts, err := NewSheetInfoTool(ctx, &SheetInfoConfig{})
+	// sts, err := NewSheetInfoTool(ctx, &SheetInfoConfig{})
+	// if err != nil {
+	// 	return nil, err
+	// }
+	// tools = append(tools, sts)
+
+	// Text file reading tool
+	ft, err := NewFileTool(ctx, &FileToolConfig{})
 	if err != nil {
 		return nil, err
 	}
-	tools = append(tools, sts)
+	tools = append(tools, ft)
 
 	aiKey := os.Getenv("DS_KEY")
 
